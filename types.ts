@@ -12,6 +12,17 @@ export enum Sentiment {
   NEUTRAL = 'NEUTRAL'
 }
 
+export enum Language {
+  SIMPLIFIED_CHINESE = 'Simplified Chinese',
+  TRADITIONAL_CHINESE = 'Traditional Chinese',
+  ENGLISH = 'English',
+  JAPANESE = 'Japanese',
+  KOREAN = 'Korean',
+  FRENCH = 'French',
+  GERMAN = 'German',
+  SPANISH = 'Spanish'
+}
+
 export interface RawNewsItem {
   id: string;
   source: string;

@@ -15,9 +15,10 @@ import {
   AlertTriangle,
   Info
 } from 'lucide-react';
-import { NewsItem, RawNewsItem, NewsSource, Sentiment, SystemStats } from './types';
+import { NewsItem, RawNewsItem, NewsSource, Sentiment, SystemStats, Language } from './types';
 import { PYTHON_BACKEND_CODE } from './constants';
-import { analyzeNews } from './services/geminiService';
+import { analyzeNews } from './services/aiService';
+import { Globe } from 'lucide-react';
 
 // Helper for relative time
 const getRelativeTime = (timestamp: number) => {
@@ -40,6 +41,10 @@ const App: React.FC = () => {
   const [isLive, setIsLive] = useState(true);
   const [isRateLimited, setIsRateLimited] = useState(false);
   const [wsStatus, setWsStatus] = useState<'CONNECTING' | 'CONNECTED' | 'DISCONNECTED'>('DISCONNECTED');
+  const [targetLanguage, setTargetLanguage] = useState<Language>(() => {
+    const saved = localStorage.getItem('targetLanguage');
+    return (saved as Language) || Language.SIMPLIFIED_CHINESE;
+  });
   
   const scrollRef = useRef<HTMLDivElement>(null);
   const newsRef = useRef<NewsItem[]>([]);
@@ -50,7 +55,7 @@ const App: React.FC = () => {
     if (newsRef.current.some(item => item.id === rawItem.id)) return;
 
     // Analyze with Gemini
-    const analysis = await analyzeNews(rawItem.content);
+    const analysis = await analyzeNews(rawItem.content, targetLanguage);
 
     if (analysis.error === 'RATE_LIMIT_EXCEEDED') {
       setIsRateLimited(true);
@@ -79,7 +84,12 @@ const App: React.FC = () => {
       messagesProcessed: prev.messagesProcessed + 1,
       latency: analysis.error ? 0 : Math.floor(Math.random() * 20) + 5
     }));
-  }, []);
+  }, [targetLanguage]);
+
+  // Save language preference
+  useEffect(() => {
+    localStorage.setItem('targetLanguage', targetLanguage);
+  }, [targetLanguage]);
 
   // Initial Fetch
   useEffect(() => {
@@ -189,6 +199,25 @@ const App: React.FC = () => {
             </div>
           </div>
           <div className="flex items-center gap-2">
+            <div className="relative group">
+              <div className="flex items-center gap-2 bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-xs font-medium text-slate-300">
+                <Globe size={14} className="text-slate-400" />
+                <select 
+                  value={targetLanguage}
+                  onChange={(e) => setTargetLanguage(e.target.value as Language)}
+                  className="bg-transparent border-none focus:ring-0 cursor-pointer outline-none appearance-none pr-4"
+                >
+                  {Object.values(Language).map((lang) => (
+                    <option key={lang} value={lang} className="bg-slate-900 text-slate-200">
+                      {lang}
+                    </option>
+                  ))}
+                </select>
+                <div className="absolute right-2 pointer-events-none">
+                  <ChevronRight size={12} className="rotate-90 text-slate-500" />
+                </div>
+              </div>
+            </div>
             <button 
               onClick={() => setShowCode(!showCode)}
               className="p-2.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 transition-colors flex items-center gap-2 text-sm font-medium"

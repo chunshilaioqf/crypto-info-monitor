@@ -6,6 +6,8 @@ import http from "http";
 import path from "path";
 import { fileURLToPath } from "url";
 import cors from "cors";
+import OpenAI from "openai";
+import Anthropic from "@anthropic-ai/sdk";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -13,6 +15,17 @@ const __dirname = path.dirname(__filename);
 const PORT = 3000;
 
 import { RawNewsItem } from "./types";
+
+// AI Clients
+const openai = new OpenAI({
+  apiKey: process.env.OPENAI_API_KEY,
+  baseURL: process.env.OPENAI_BASE_URL || "https://api.openai.com/v1",
+});
+
+const anthropic = new Anthropic({
+  apiKey: process.env.ANTHROPIC_API_KEY,
+  baseURL: process.env.ANTHROPIC_BASE_URL || "https://api.anthropic.com",
+});
 
 const newsHistory: RawNewsItem[] = [];
 const MAX_HISTORY = 50;
@@ -71,6 +84,47 @@ async function startServer() {
   // API Routes
   app.get("/api/news", (req, res) => {
     res.json(newsHistory);
+  });
+
+  app.post("/api/analyze", async (req, res) => {
+    const { content, targetLanguage } = req.body;
+    const provider = process.env.AI_PROVIDER || "gemini";
+
+    if (provider === "gemini") {
+      return res.status(400).json({ error: "Gemini should be handled client-side" });
+    }
+
+    try {
+      const prompt = `Analyze this crypto news for sentiment (BULLISH, BEARISH, or NEUTRAL) and provide a 1-sentence summary: "${content}" 并将内容全部翻译为${targetLanguage}. 
+      Return the result as a JSON object with the following keys: sentiment, summary, isUrgent (boolean).`;
+
+      let result;
+
+      if (provider === "openai") {
+        const response = await openai.chat.completions.create({
+          model: process.env.OPENAI_MODEL || "gpt-4o-mini",
+          messages: [{ role: "user", content: prompt }],
+          response_format: { type: "json_object" },
+        });
+        result = JSON.parse(response.choices[0].message.content || "{}");
+      } else if (provider === "anthropic") {
+        const response = await anthropic.messages.create({
+          model: process.env.ANTHROPIC_MODEL || "claude-3-5-sonnet-20240620",
+          max_tokens: 1024,
+          messages: [{ role: "user", content: prompt }],
+          system: "You are a crypto news analyst. Always respond with valid JSON.",
+        });
+        const text = response.content[0].type === 'text' ? response.content[0].text : '';
+        result = JSON.parse(text || "{}");
+      } else {
+        throw new Error(`Unsupported provider: ${provider}`);
+      }
+
+      res.json(result);
+    } catch (error: any) {
+      console.error("Backend Analysis Error:", error);
+      res.status(500).json({ error: error.message });
+    }
   });
 
   // News Generator
