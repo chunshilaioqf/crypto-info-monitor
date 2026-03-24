@@ -1,0 +1,7 @@
+{
+  "name": "Crypto Flash News Terminal",
+  "description": "A high-speed real-time cryptocurrency news aggregator and monitor dashboard featuring integration logic for Binance, Tree News, and Whale Alert.",
+  "requestFramePermissions": [
+    "microphone"
+  ]
+}
